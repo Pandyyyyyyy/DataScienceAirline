@@ -1,0 +1,121 @@
+{
+  "categorical": {
+    "Gender": {
+      "options": [
+        "Female",
+        "Male"
+      ]
+    },
+    "Customer Type": {
+      "options": [
+        "Loyal Customer",
+        "disloyal Customer"
+      ]
+    },
+    "Type of Travel": {
+      "options": [
+        "Business travel",
+        "Personal Travel"
+      ]
+    },
+    "Class": {
+      "options": [
+        "Business",
+        "Eco",
+        "Eco Plus"
+      ]
+    }
+  },
+  "numeric": {
+    "Age": {
+      "min": 7.0,
+      "max": 85.0,
+      "median": 40.0
+    },
+    "Flight Distance": {
+      "min": 31.0,
+      "max": 4983.0,
+      "median": 840.0
+    },
+    "Inflight wifi service": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Departure/Arrival time convenient": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Ease of Online booking": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Gate location": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Food and drink": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Online boarding": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Seat comfort": {
+      "min": 1.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "Inflight entertainment": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "On-board service": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "Leg room service": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "Baggage handling": {
+      "min": 1.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "Checkin service": {
+      "min": 1.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Inflight service": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 4.0
+    },
+    "Cleanliness": {
+      "min": 0.0,
+      "max": 5.0,
+      "median": 3.0
+    },
+    "Departure Delay in Minutes": {
+      "min": 0.0,
+      "max": 1592.0,
+      "median": 0.0
+    },
+    "Arrival Delay in Minutes": {
+      "min": 0.0,
+      "max": 1584.0,
+      "median": 0.0
+    }
+  }
+}
