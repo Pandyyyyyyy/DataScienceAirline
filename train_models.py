@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
 
 from joblib import dump
 
@@ -19,6 +20,6 @@ if __name__ == "__main__":
     if root_model.exists():
         root_model.unlink()
 
-    Path(out.supervised_path).replace(root_model)
-    print("Saved root model to: model.pkl (moved from artifacts)")
+    shutil.copy2(out.supervised_path, root_model)
+    print("Saved root model to: model.pkl (copied from artifacts)")
 

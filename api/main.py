@@ -11,7 +11,9 @@ from joblib import load
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "model.pkl"
+SUPERVISED_MODEL_PATH = ROOT / "artifacts" / "model_supervised.pkl"
+UNSUPERVISED_MODEL_PATH = ROOT / "artifacts" / "model_unsupervised.pkl"
+LEGACY_MODEL_PATH = ROOT / "model.pkl"
 FEATURES_PATH = ROOT / "artifacts" / "feature_columns.json"
 UI_SCHEMA_PATH = ROOT / "artifacts" / "ui_schema.json"
 
@@ -80,11 +82,16 @@ def home() -> str:
     </div>
 
     <div id="json-panel" class="panel" style="display:none;">
-      <div class="hint">Tu peux modifier directement le JSON envoyé à <code>/predict</code>.</div>
+      <div class="hint">Tu peux modifier directement le JSON envoyé aux endpoints.</div>
       <textarea id="payload">{}</textarea>
     </div>
 
     <div class="row">
+      <label for="model-select">Modèle :</label>
+      <select id="model-select">
+        <option value="supervised">Supervisé (/predict/supervised)</option>
+        <option value="unsupervised">Non supervisé (/predict/unsupervised)</option>
+      </select>
       <button id="btn">Predict</button>
       <span id="status" class="hint"></span>
     </div>
@@ -102,6 +109,7 @@ def home() -> str:
       const jsonPanel = document.getElementById('json-panel');
       const tabForm = document.getElementById('tab-form');
       const tabJson = document.getElementById('tab-json');
+      const modelSelect = document.getElementById('model-select');
 
       function setActiveTab(which) {
         if (which === 'form') {
@@ -214,7 +222,8 @@ def home() -> str:
         btn.disabled = true;
         status.textContent = 'Prédiction en cours...';
         try {
-          const r = await fetch('/predict', {
+          const endpoint = modelSelect.value === 'unsupervised' ? '/predict/unsupervised' : '/predict/supervised';
+          const r = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -246,10 +255,58 @@ def _load_feature_columns() -> list[str]:
     return json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
 
 
-def _load_model():
-    if not MODEL_PATH.exists():
-        raise FileNotFoundError(f"Missing model file: {MODEL_PATH}. Run training first.")
-    return load(MODEL_PATH)
+def _load_model(model_type: str):
+    if model_type == "supervised":
+        if SUPERVISED_MODEL_PATH.exists():
+            return load(SUPERVISED_MODEL_PATH)
+        if LEGACY_MODEL_PATH.exists():
+            return load(LEGACY_MODEL_PATH)
+        raise FileNotFoundError(
+            f"Missing supervised model file: {SUPERVISED_MODEL_PATH} or {LEGACY_MODEL_PATH}. Run training first."
+        )
+
+    if model_type == "unsupervised":
+        if UNSUPERVISED_MODEL_PATH.exists():
+            return load(UNSUPERVISED_MODEL_PATH)
+        raise FileNotFoundError(
+            f"Missing unsupervised model file: {UNSUPERVISED_MODEL_PATH}. Run training first."
+        )
+
+    raise ValueError(f"Unknown model type: {model_type}")
+
+
+def _build_feature_row(payload: dict[str, Any]) -> pd.DataFrame:
+    if not isinstance(payload, dict) or len(payload) == 0:
+        raise HTTPException(status_code=400, detail="Payload must be a non-empty JSON object.")
+
+    payload = payload.copy()
+    payload.pop("satisfaction", None)
+
+    feature_cols = _load_feature_columns()
+    row = pd.DataFrame([payload])
+    for c in feature_cols:
+        if c not in row.columns:
+            row[c] = pd.NA
+    row = row[feature_cols]
+    return row
+
+
+def _format_prediction(model: Any, row: pd.DataFrame) -> dict[str, Any]:
+    if hasattr(model, "predict_proba"):
+        proba = float(model.predict_proba(row)[:, 1][0])
+        pred = int(proba >= 0.5)
+        label = "satisfied" if pred == 1 else "neutral or dissatisfied"
+        return {
+            "prediction": label,
+            "prediction_bin": pred,
+            "prob_satisfied": proba,
+        }
+
+    cluster = int(model.predict(row)[0])
+    return {
+        "cluster": cluster,
+        "cluster_label": f"segment_{cluster}",
+    }
 
 
 @app.get("/health")
@@ -257,43 +314,45 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/predict")
-def predict(payload: dict[str, Any]) -> dict[str, Any]:
-    """
-    Attendu: JSON représentant 1 passager (clés = colonnes brutes du CSV, sans `satisfaction`).
-    Exemple:
-    {
-      "id": 123,
-      "Gender": "Male",
-      ...
-    }
-    """
+@app.post("/predict/supervised")
+def predict_supervised(payload: dict[str, Any]) -> dict[str, Any]:
     try:
-        model = _load_model()
-        feature_cols = _load_feature_columns()
+        model = _load_model("supervised")
+        row = _build_feature_row(payload)
     except FileNotFoundError as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-    if not isinstance(payload, dict) or len(payload) == 0:
-        raise HTTPException(status_code=400, detail="Payload must be a non-empty JSON object.")
-
-    # Build single-row frame and align columns to training schema
-    row = pd.DataFrame([payload])
-    if "satisfaction" in row.columns:
-        row = row.drop(columns=["satisfaction"])
-
-    # Add any missing columns as NaN, drop extra cols
-    for c in feature_cols:
-        if c not in row.columns:
-            row[c] = pd.NA
-    row = row[feature_cols]
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
     try:
-        proba = float(model.predict_proba(row)[:, 1][0])
-        pred = int(proba >= 0.5)
+        return _format_prediction(model, row)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Inference failed: {e}")
 
-    label = "satisfied" if pred == 1 else "neutral or dissatisfied"
-    return {"prediction": label, "prediction_bin": pred, "prob_satisfied": proba}
+
+@app.post("/predict/unsupervised")
+def predict_unsupervised(payload: dict[str, Any]) -> dict[str, Any]:
+    try:
+        model = _load_model("unsupervised")
+        row = _build_feature_row(payload)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    try:
+        prediction = _format_prediction(model, row)
+        prediction["model"] = "unsupervised"
+        return prediction
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Inference failed: {e}")
+
+
+@app.post("/predict")
+def predict_alias(payload: dict[str, Any]) -> dict[str, Any]:
+    return predict_supervised(payload)
 

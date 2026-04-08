@@ -20,3 +20,6 @@ model.pkl
 Thumbs.db
 .vscode/
 
+
+# Local large model artifact
+artifacts/model_supervised.pkl

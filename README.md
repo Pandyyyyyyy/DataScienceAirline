@@ -102,7 +102,9 @@ uvicorn api.main:app --reload
 
 Puis :
 - GET /health
-- POST /predict
+- POST /predict (alias supervisé)
+- POST /predict/supervised
+- POST /predict/unsupervised
 
 ## 4: Nettoyage & préprocessing (choix + justifications)
 
